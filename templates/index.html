@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ransomware Behavior Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="shield">⬡</span><div><b>RANSOM<span>WATCH</span></b><small>ENDPOINT MONITOR</small></div></div>
+    <div class="nav-active">▦ &nbsp; Monitoring dashboard</div>
+    <div class="side-info"><i></i> LOCAL MONITORING<small>Events stay on this computer</small></div>
+  </aside>
+  <main>
+    <header><div><small>SECURITY / ENDPOINT PROTECTION</small><h1>Ransomware Behavior Detection</h1><p>Monitor file activity and identify suspicious behavior patterns.</p></div><div id="state" class="state stopped">● STOPPED</div></header>
+    <section class="metrics">
+      <article><small>MONITOR STATUS</small><strong id="metric-status">Stopped</strong><span>Local folder watcher</span></article>
+      <article><small>FILE EVENTS</small><strong id="metric-events">0</strong><span>Recorded activity</span></article>
+      <article><small>ALERTS</small><strong id="metric-alerts" class="red">0</strong><span>Heuristic warnings</span></article>
+    </section>
+    <section class="panel control">
+      <div class="panel-title"><div><small>MONITOR CONFIGURATION</small><h2>Choose a folder to monitor</h2></div><span class="local-tag">LOCAL ONLY</span></div>
+      <label for="folder">Folder path</label>
+      <input id="folder" value="{{ default_folder }}" placeholder="/Users/yourname/RansomwareLab/monitored">
+      <div class="actions">
+        <button class="primary" onclick="startMonitor()">▶ Start monitoring</button>
+        <button class="secondary" onclick="stopMonitor()">■ Stop</button>
+        <button class="outline" onclick="demoActivity()">＋ Create harmless demo activity</button>
+      </div>
+      <p class="hint">Choose a dedicated test folder. Avoid system folders and folders containing important or sensitive files.</p>
+      <div id="message" class="message"></div>
+    </section>
+    <div class="columns">
+      <section class="panel">
+        <div class="panel-title"><div><small>LIVE FILE SYSTEM TELEMETRY</small><h2>Recent file events</h2></div><span class="count" id="event-count">0</span></div>
+        <div class="table-wrap"><table><thead><tr><th>TIME</th><th>EVENT</th><th>FILE PATH</th></tr></thead><tbody id="events"><tr><td colspan="3" class="empty">No file events recorded yet.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="panel-title"><div><small>DETECTION ENGINE</small><h2>Security alerts</h2></div><span class="alert-icon">!</span></div>
+        <div id="alerts"><div class="empty">No alerts. Monitoring has not detected suspicious patterns.</div></div>
+      </section>
+    </div>
+    <footer>RANSOMWATCH · Defensive educational tool · Heuristic alerts can produce false positives</footer>
+  </main>
+</div>
+<script>
+async function post(url, data={}) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
+  const j = await r.json();
+  showMessage(j.message || "Request completed.");
+  if (!r.ok) throw new Error(j.message);
+  return j;
+}
+function showMessage(msg){document.getElementById("message").textContent=msg;}
+async function startMonitor(){try{await post("/api/start",{folder:document.getElementById("folder").value});refresh();}catch(e){}}
+async function stopMonitor(){try{await post("/api/stop");refresh();}catch(e){}}
+async function demoActivity(){try{await post("/api/demo");}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function refresh(){
+  try{
+    const s=await (await fetch("/api/status")).json();
+    document.getElementById("metric-status").textContent=s.running?"Running":"Stopped";
+    document.getElementById("metric-events").textContent=s.total_events;
+    document.getElementById("metric-alerts").textContent=s.alerts_count;
+    document.getElementById("event-count").textContent=s.events.length;
+    const state=document.getElementById("state"); state.className="state "+(s.running?"running":"stopped"); state.textContent=s.running?"● MONITORING":"● STOPPED";
+    document.getElementById("events").innerHTML=s.events.length?s.events.map(e=>`<tr><td>${esc(e.time)}</td><td><span class="event ${esc(e.event)}">${esc(e.event)}</span></td><td class="path">${esc(e.path)}</td></tr>`).join(""):'<tr><td colspan="3" class="empty">No file events recorded yet.</td></tr>';
+    document.getElementById("alerts").innerHTML=s.alerts.length?s.alerts.map(a=>`<div class="alert"><div><span class="level">HIGH</span><small>${esc(a.time)}</small></div><b>${esc(a.message)}</b><p>${esc(a.path)}</p></div>`).join(""):'<div class="empty">No alerts recorded.</div>';
+  }catch(e){}
+}
+refresh(); setInterval(refresh,1500);
+</script>
+</body>
+</html>
